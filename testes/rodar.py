@@ -15,6 +15,7 @@ class Caso(NamedTuple):
 
 
 BLOCO_ABERTO = "Comentario de bloco sem fechamento no fim do arquivo"
+STRING_ABERTA = "String sem fechamento no fim do arquivo"
 
 
 CASOS = (
@@ -78,6 +79,49 @@ CASOS = (
         comentarios=1,
     ),
     Caso("tabulacao dentro de bloco", b"/*\t*/", b"", "CODIGO BARRA BLOCO POCO POCO POCO", 3),
+    Caso(
+        "obrigatorio: delimitadores de bloco dentro da string",
+        b'a = "/* nao e comentario */"; /* fim */ b = 2;',
+        b'a = "/* nao e comentario */";  b = 2;',
+        "CODIGO " * 5 + "STRING " * len('"/* nao e comentario */')
+        + "CODIGO " * 3 + "BARRA " + "BLOCO " * 6 + "ASTERISCO " + "CODIGO " * 8,
+        comentarios=1,
+    ),
+    Caso(
+        "obrigatorio: aspas escapadas dentro da string",
+        br's = "aspas \" dentro"; // x', br's = "aspas \" dentro"; ',
+        "CODIGO " * 5 + "STRING " * 7 + "ESCAPE " + "STRING " * 8
+        + "CODIGO " * 3 + "BARRA " + "LINHA " * 3,
+        comentarios=1,
+    ),
+    Caso("string vazia", b'""', b'""', "CODIGO STRING CODIGO"),
+    Caso("divisao seguida por string", b'/"//"', b'/"//"', "CODIGO BARRA STRING STRING STRING CODIGO"),
+    Caso(
+        "barra invertida escapada antes das aspas finais",
+        br'"a\\"//x', br'"a\\"', "CODIGO STRING STRING ESCAPE STRING CODIGO BARRA LINHA LINHA",
+        comentarios=1,
+    ),
+    Caso(
+        "string com acento combinado e caractere de quatro bytes",
+        '"a\u0301\U0001f30d"'.encode(), '"a\u0301\U0001f30d"'.encode(),
+        "CODIGO STRING STRING STRING STRING CODIGO",
+    ),
+    Caso(
+        "remove caracteres de dois e tres bytes no comentario",
+        "/*\u00e9\u6c34*/x".encode(), b"x", "CODIGO BARRA BLOCO BLOCO BLOCO ASTERISCO CODIGO CODIGO",
+        comentarios=1,
+    ),
+    Caso("string aberta", b'"a', b"", "CODIGO STRING STRING", STRING_ABERTA),
+    Caso("escape no fim", b'"\\', b"", "CODIGO STRING ESCAPE", STRING_ABERTA),
+    Caso("caractere invalido em escape", b'"\\\t"', b"", "CODIGO STRING ESCAPE POCO POCO", 3),
+    Caso("controle depois de caractere multibyte", "\u00e9\t".encode(), b"", "CODIGO CODIGO POCO", 2),
+    Caso("separador Unicode fora do alfabeto", "\u00a0".encode(), b"", "CODIGO POCO", 1),
+    Caso("Unicode nao atribuido", "\u0378".encode(), b"", "CODIGO POCO", 1),
+    Caso("UTF-8 truncado", b"x\xe2\x82", b"", "CODIGO CODIGO POCO", 2),
+    Caso("continuacao invalida preserva o proximo passo", b"\xe2x", b"", "CODIGO POCO POCO", 1),
+    Caso("UTF-8 com representacao excessivamente longa", b"\xe0\x80\xaf", b"", "CODIGO POCO", 1),
+    Caso("substituto codificado em UTF-8", b"\xed\xa0\x80", b"", "CODIGO POCO", 1),
+    Caso("valor superior a U+10FFFF", b"\xf4\x90\x80\x80", b"", "CODIGO POCO", 1),
 )
 
 
@@ -101,7 +145,7 @@ def main():
                 "Caminho: " + " -> ".join(caminho.split()),
             ]
             if isinstance(erro, int):
-                esperado.append(f"Simbolo fora do alfabeto deste marco na posicao {erro}")
+                esperado.append(f"Simbolo fora do alfabeto na posicao {erro}")
             elif erro is not None:
                 esperado.append(erro)
 
