@@ -8,9 +8,9 @@
 
 namespace lfa {
 
-enum class Estado { CODIGO, BARRA, LINHA, BLOCO, ASTERISCO, POCO };
+enum class Estado { CODIGO, BARRA, LINHA, BLOCO, ASTERISCO, STRING, ESCAPE, POCO };
 
-enum class Erro { NENHUM, SIMBOLO_INVALIDO, RECURSO_PENDENTE, BLOCO_ABERTO };
+enum class Erro { NENHUM, SIMBOLO_INVALIDO, BLOCO_ABERTO, STRING_ABERTA };
 
 struct Resultado {
     std::string codigo;

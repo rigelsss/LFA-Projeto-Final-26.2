@@ -33,11 +33,11 @@ int main(int argc, char* argv[]) {
     std::cerr << '\n';
 
     if (resultado.erro == lfa::Erro::SIMBOLO_INVALIDO) {
-        std::cerr << "Simbolo fora do alfabeto deste marco na posicao " << resultado.posicao_erro << '\n';
-    } else if (resultado.erro == lfa::Erro::RECURSO_PENDENTE) {
-        std::cerr << "Recurso dos proximos marcos na posicao " << resultado.posicao_erro << '\n';
+        std::cerr << "Simbolo fora do alfabeto na posicao " << resultado.posicao_erro << '\n';
     } else if (resultado.erro == lfa::Erro::BLOCO_ABERTO) {
         std::cerr << "Comentario de bloco sem fechamento no fim do arquivo\n";
+    } else if (resultado.erro == lfa::Erro::STRING_ABERTA) {
+        std::cerr << "String sem fechamento no fim do arquivo\n";
     }
     return resultado.aceita ? 0 : 1;
 }
