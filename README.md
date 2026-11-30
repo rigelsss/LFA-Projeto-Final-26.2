@@ -2,7 +2,7 @@
 
 Trabalho prático de Linguagens Formais e Autômatos (2026.2). O projeto usa um autômato finito determinístico com ações de saída para ler arquivos `.c`.
 
-O primeiro marco cobre texto ASCII imprimível, quebras de linha, divisão e caracteres inválidos. Comentários, strings e a ampliação para UTF-8 entram nos próximos marcos. O [rascunho do relatório](docs/relatorio.md) descreve o modelo completo e identifica o recorte que já pode ser executado.
+O segundo marco remove e conta comentários de linha e de bloco em entradas ASCII imprimíveis com quebras de linha. O programa preserva a divisão e rejeita blocos sem fechamento. Strings e a ampliação para UTF-8 entram no próximo marco. O relatório final será incluído em `docs/relatorio.pdf`.
 
 ## Compilar, rodar e testar
 
