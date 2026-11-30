@@ -6,7 +6,10 @@ namespace lfa {
 namespace {
 
 enum class Classe { BARRA, ASTERISCO, ASPAS, ESCAPE, QUEBRA, OUTRO, INVALIDO };
-enum class Acao { COPIAR, GUARDAR, EMITIR_BARRA, EMITIR_BARRA_E_COPIAR, DESCARTAR, PENDENTE };
+enum class Acao {
+    COPIAR, GUARDAR, EMITIR_BARRA, EMITIR_BARRA_E_COPIAR,
+    DESCARTAR, COPIAR_E_CONTAR, CONTAR, PENDENTE
+};
 
 struct Transicao {
     Estado destino;
@@ -17,7 +20,7 @@ using E = Estado;
 using A = Acao;
 
 constexpr Estado INICIAL = E::CODIGO;
-constexpr std::array ESTADOS = {E::CODIGO, E::BARRA, E::POCO};
+constexpr std::array ESTADOS = {E::CODIGO, E::BARRA, E::LINHA, E::BLOCO, E::ASTERISCO, E::POCO};
 constexpr std::array ALFABETO = {
     Classe::BARRA, Classe::ASTERISCO, Classe::ASPAS, Classe::ESCAPE, Classe::QUEBRA, Classe::OUTRO
 };
@@ -26,9 +29,18 @@ constexpr std::array ALFABETO = {
 constexpr Transicao TRANSICOES[ESTADOS.size()][ALFABETO.size() + 1] = {
     {{E::BARRA, A::GUARDAR}, {E::CODIGO, A::COPIAR}, {E::POCO, A::PENDENTE},
      {E::CODIGO, A::COPIAR}, {E::CODIGO, A::COPIAR}, {E::CODIGO, A::COPIAR}, {E::POCO, A::DESCARTAR}},
-    {{E::POCO, A::PENDENTE}, {E::POCO, A::PENDENTE}, {E::POCO, A::PENDENTE},
+    {{E::LINHA, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR}, {E::POCO, A::PENDENTE},
      {E::CODIGO, A::EMITIR_BARRA_E_COPIAR}, {E::CODIGO, A::EMITIR_BARRA_E_COPIAR},
      {E::CODIGO, A::EMITIR_BARRA_E_COPIAR}, {E::POCO, A::DESCARTAR}},
+    {{E::LINHA, A::DESCARTAR}, {E::LINHA, A::DESCARTAR}, {E::LINHA, A::DESCARTAR},
+     {E::LINHA, A::DESCARTAR}, {E::CODIGO, A::COPIAR_E_CONTAR}, {E::LINHA, A::DESCARTAR},
+     {E::POCO, A::DESCARTAR}},
+    {{E::BLOCO, A::DESCARTAR}, {E::ASTERISCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR},
+     {E::BLOCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR},
+     {E::POCO, A::DESCARTAR}},
+    {{E::CODIGO, A::CONTAR}, {E::ASTERISCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR},
+     {E::BLOCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR}, {E::BLOCO, A::DESCARTAR},
+     {E::POCO, A::DESCARTAR}},
     {{E::POCO, A::DESCARTAR}, {E::POCO, A::DESCARTAR}, {E::POCO, A::DESCARTAR},
      {E::POCO, A::DESCARTAR}, {E::POCO, A::DESCARTAR}, {E::POCO, A::DESCARTAR}, {E::POCO, A::DESCARTAR}}
 };
@@ -36,11 +48,14 @@ constexpr Transicao TRANSICOES[ESTADOS.size()][ALFABETO.size() + 1] = {
 struct Fim {
     bool aceita;
     Acao acao;
+    Erro erro = Erro::NENHUM;
 };
 
 // A aceitação e a saída final dependem apenas do estado alcançado.
 constexpr Fim AO_TERMINAR[ESTADOS.size()] = {
-    {true, A::DESCARTAR}, {true, A::EMITIR_BARRA}, {false, A::DESCARTAR}
+    {true, A::DESCARTAR}, {true, A::EMITIR_BARRA}, {true, A::CONTAR},
+    {false, A::DESCARTAR, Erro::BLOCO_ABERTO}, {false, A::DESCARTAR, Erro::BLOCO_ABERTO},
+    {false, A::DESCARTAR}
 };
 
 Classe classificar(unsigned char simbolo) {
@@ -55,12 +70,15 @@ Classe classificar(unsigned char simbolo) {
     }
 }
 
-void emitir(Acao acao, char simbolo, std::string& saida) {
+void executar(Acao acao, char simbolo, Resultado& resultado) {
     if (acao == A::EMITIR_BARRA || acao == A::EMITIR_BARRA_E_COPIAR) {
-        saida.push_back('/');
+        resultado.codigo.push_back('/');
     }
-    if (acao == A::COPIAR || acao == A::EMITIR_BARRA_E_COPIAR) {
-        saida.push_back(simbolo);
+    if (acao == A::COPIAR || acao == A::EMITIR_BARRA_E_COPIAR || acao == A::COPIAR_E_CONTAR) {
+        resultado.codigo.push_back(simbolo);
+    }
+    if (acao == A::CONTAR || acao == A::COPIAR_E_CONTAR) {
+        ++resultado.comentarios;
     }
 }
 
@@ -86,7 +104,7 @@ Resultado analisar(std::istream& entrada) {
             resultado.erro = acao == A::PENDENTE ? Erro::RECURSO_PENDENTE : Erro::SIMBOLO_INVALIDO;
             resultado.posicao_erro = posicao;
         }
-        emitir(acao, simbolo, resultado.codigo);
+        executar(acao, simbolo, resultado);
         estado = destino;
         resultado.caminho.push_back(estado);
     }
@@ -94,15 +112,18 @@ Resultado analisar(std::istream& entrada) {
     const Fim fim = AO_TERMINAR[static_cast<std::size_t>(estado)];
     resultado.aceita = fim.aceita;
     if (fim.aceita) {
-        emitir(fim.acao, '\0', resultado.codigo);
+        executar(fim.acao, '\0', resultado);
     } else {
         resultado.codigo.clear();
+        if (fim.erro != Erro::NENHUM) {
+            resultado.erro = fim.erro;
+        }
     }
     return resultado;
 }
 
 const char* nome(Estado estado) {
-    constexpr std::array NOMES = {"CODIGO", "BARRA", "POCO"};
+    constexpr std::array NOMES = {"CODIGO", "BARRA", "LINHA", "BLOCO", "ASTERISCO", "POCO"};
     return NOMES[static_cast<std::size_t>(estado)];
 }
 
