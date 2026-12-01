@@ -46,9 +46,3 @@ O exemplo preserva a expressão `12 / 3` e informa `Comentarios removidos: 2`. P
 - O código de retorno é `0` para aceitação, `1` para rejeição e `2` para erro de uso ou leitura.
 - O script roda 43 casos de uma vez. São cinco obrigatórios e 38 próprios, com 18 aceitações e 20 rejeições entre os próprios. Para cada entrada, o script mostra o esperado, o obtido e se os resultados coincidem.
 
-## Demonstração
-
-1. **2 min** — Explique o problema e compare uma divisão com o início de um comentário.
-2. **3 min** — Use o diagrama para seguir `a/**/b` e uma string com uma aspa escapada.
-3. **3 min** — Rode `testes/exemplo.c` e uma entrada nova. Mostre o código limpo, o caminho e a contagem.
-4. **2 min** — Explique uma alteração na regra. Para aceitar tabulação, inclua `TAB` no alfabeto e classifique-o como `OUTRO`. As ações existentes passam a copiá-lo em código e strings e a descartá-lo em comentários.
