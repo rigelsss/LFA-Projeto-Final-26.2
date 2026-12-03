@@ -40,6 +40,31 @@ python3 testes/rodar.py ./removedor
 
 O exemplo preserva a expressão `12 / 3` e informa `Comentarios removidos: 2`. Para testar outro arquivo, passe seu caminho no lugar de `testes/exemplo.c`. Use aspas em caminhos com espaços.
 
+## Teste ao vivo
+
+Além do modo arquivo, o programa analisa palavras digitadas no terminal. Sem argumentos, ou com argumentos inválidos, ele mostra a ajuda e retorna `2`.
+
+```
+removedor <arquivo>              modo arquivo
+removedor --palavra "<texto>"    analisa o texto passado, sem interpretar escapes
+removedor --interativo           le palavras do teclado, uma apos a outra
+```
+
+Em `--palavra`, o texto é analisado exatamente como chega: `\n`, `\"` e `\\` continuam sendo dois caracteres. No Linux ou macOS, aspas simples evitam que o shell mexa no texto:
+
+```sh
+./removedor --palavra 'a/**/b'
+./removedor --palavra 's = "aspas \" dentro"; // x'
+```
+
+Em `--interativo`, o programa mostra `palavra> ` e junta as linhas digitadas até uma linha vazia, com `LF` entre elas. Assim dá para digitar palavras com quebra de linha. Uma linha vazia logo de cara analisa a palavra vazia. `:sair` ou EOF (`Ctrl+Z` e Enter no Windows, `Ctrl+D` no Linux) encerra. Cada palavra é analisada de forma independente, e o código de retorno do modo interativo é sempre `0`.
+
+```powershell
+.\removedor.exe --interativo
+```
+
+No Windows, o recomendado é o `--interativo`: no Windows PowerShell 5.1, aspas duplas dentro do argumento de `--palavra` são removidas ao chamar um `.exe`, e o teste com `\"` deixa de ser o que foi digitado. O programa configura o console para UTF-8, mas entradas só com ASCII são as mais seguras no modo interativo, porque nem todo console entrega acentos em UTF-8.
+
 ## Entrada, saída e testes
 
 - O programa aceita caracteres imprimíveis em UTF-8 e quebras `LF` ou `CRLF`. Tabulação, `CR` isolado e UTF-8 inválido levam ao poço. Strings e blocos abertos no fim do arquivo são rejeitados.
