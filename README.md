@@ -6,7 +6,8 @@ O programa lê um arquivo `.c` e usa um autômato finito determinístico com aç
 
 ## Integrantes
 
-Nomes completos pendentes de confirmação pelo grupo.
+- Guilherme Parnaíba Nunes
+- Rigel Silva de Souza Sales
 
 ## Arquivos da entrega
 
