@@ -39,8 +39,6 @@ O contexto do problema atravessa linhas. Um comentário `/* ... */` pode ocupar 
 
 A cada símbolo, uma única consulta à tabela devolve o próximo estado e a ação de saída. Ao final da leitura vale o critério clássico do AFD. Se o estado alcançado pertence a $F$, a entrada é **aceita**, a saída final é emitida e o texto acumulado é o código sem comentários. Se a leitura termina fora de $F$, a entrada é **rejeitada** e a saída é descartada, porque a transformação parcial de um programa malformado não tem significado. O contador de comentários é uma variável auxiliar de diagnóstico e nunca é consultado para decidir uma transição. Por isso o modelo continua sendo um autômato finito.
 
----
-
 ## Alfabeto e estados
 
 O alfabeto `Σ` contém os caracteres imprimíveis do Unicode 15.1, mais LF. Entram letras, marcas, números, pontuação, símbolos e o espaço U+0020. Cada ponto de código válido causa uma transição. O leitor decodifica UTF-8 e normaliza CRLF para LF antes de entregar o símbolo ao autômato.
@@ -63,8 +61,6 @@ Tabulações, CR isolado, controles, caracteres não atribuídos e sequências U
 ### Como o contexto muda a decisão
 
 Uma barra em `BLOCO` é descartada como conteúdo. A mesma barra em `ASTERISCO` fecha o bloco. Em `STRING`, uma aspa pode fechar a string. Em `ESCAPE`, uma aspa é copiada e a string permanece aberta.
-
----
 
 ## Definição formal
 
@@ -125,13 +121,11 @@ O sufixo **+1** apenas incrementa o contador de comentários e não emite nada. 
 
 O fim da entrada não é um símbolo de `Σ`. O programa só escreve o texto acumulado quando termina em um estado de aceitação.
 
----
-
 ## Diagrama do autômato
 
 Os círculos duplos indicam estados de aceitação. A seta que parte do ponto marca `CODIGO` como estado inicial. A transição para `POCO` com um símbolo inválido vale para todo estado.
 
-![Figura 1 — Estados e transições agrupadas por classe de símbolo. As ações de saída estão na tabela da seção Definição formal.](diagrama.png)
+![Figura 1 — Estados e transições agrupadas por classe de símbolo. As ações de saída estão na tabela da seção Definição formal.](diagrama.png){width=75%}
 
 O diagrama original agrupa os símbolos nas seguintes classes: `r` = barra `/`; `t` = asterisco `*`; `a` = aspas duplas; `v` = barra invertida; `n` = LF; `o` = demais símbolos de `Σ`. A transição para `POCO` ocorre com símbolo inválido, partindo de qualquer estado.
 
@@ -165,8 +159,6 @@ CODIGO → STRING → STRING → ESCAPE → STRING → STRING → CODIGO
 
 A aspa lida em `ESCAPE` é copiada e mantém a string aberta. A aspa final fecha a string. A saída é igual à entrada e a contagem permanece 0.
 
----
-
 ## Expressão regular equivalente
 
 Usamos `+` para união, justaposição para concatenação, `*` para repetição e `ε` para a palavra vazia. As letras `r`, `t`, `a`, `v` e `n` representam, respectivamente, barra `/`, asterisco, aspas duplas, barra invertida e LF. Cada classe é a união dos símbolos que contém.
@@ -196,8 +188,6 @@ Cada alternativa da primeira estrela parte de `CODIGO` e volta a `CODIGO`. `C` c
 
 A parte final corresponde à aceitação. `ε` termina em `CODIGO`, `r` termina em `BARRA` e `rrH*` termina em `LINHA`. Em todo percurso aceito, podemos dividir a entrada nas voltas a `CODIGO` e no trecho final. Cada trecho tem uma alternativa na expressão. As ações de cópia, descarte e contagem permanecem na tabela do transdutor.
 
----
-
 ## Testes obrigatórios
 
 O script de testes roda o executável para cada entrada e compara aceitação, texto processado, contagem, caminho e código de saída. Os 43 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
@@ -214,54 +204,24 @@ O ponto médio (`·`) marca um espaço visível na tabela e `⏎` marca a quebra
 
 **Fonte do enunciado:** Leonardo Angelo, *Autômatos na prática*, trabalho prático de Linguagens Formais e Autômatos, 2026.2, páginas 1, 2 e 17.
 
----
-
 ## Testes próprios
 
-As 38 entradas próprias somam 18 aceitações e 20 rejeições. A contagem abaixo é a verificada pelo script. O arquivo de testes registra as entradas, a saída e os caminhos esperados.
+As 38 entradas próprias somam 18 aceitações e 20 rejeições. A tabela agrupa os casos por tipo de entrada. Nos exemplos, `\r`, `\t` e `\xNN` indicam bytes de controle ou bytes UTF-8 isolados.
 
-| Caso | Esperado | Obtido | Total |
-|---|---|---|---:|
-| Entrada vazia | Aceita | Aceita | 0 |
-| Código simples | Aceita | Aceita | 0 |
-| Divisão | Aceita | Aceita | 0 |
-| Barra com espaço | Aceita | Aceita | 0 |
-| Barra no fim | Aceita | Aceita | 0 |
-| Só a barra | Aceita | Aceita | 0 |
-| Barra antes de quebra | Aceita | Aceita | 0 |
-| Normalização CRLF | Aceita | Aceita | 0 |
-| Asterisco e barra invertida | Aceita | Aceita | 0 |
-| Tabulação e permanência no poço | Rejeita | Rejeita | 0 |
-| CR sem LF | Rejeita | Rejeita | 0 |
-| CR no fim | Rejeita | Rejeita | 0 |
-| NUL depois da barra | Rejeita | Rejeita | 0 |
-| Símbolo inválido depois de CRLF | Rejeita | Rejeita | 0 |
-| Preserva CRLF como uma quebra após comentário de linha | Aceita | Aceita | 1 |
-| Bloco termina após vários asteriscos | Aceita | Aceita | 1 |
-| Delimitador interno não cria bloco aninhado | Aceita | Aceita | 1 |
-| Conta comentários de bloco e de linha | Aceita | Aceita | 2 |
-| Asterisco de abertura não fecha bloco | Rejeita | Rejeita | 0 |
-| Bloco termina sem a barra de fechamento | Rejeita | Rejeita | 0 |
-| Bloco aberto não altera contagem de bloco anterior | Rejeita | Rejeita | 1 |
-| Tabulação dentro de bloco | Rejeita | Rejeita | 0 |
-| String vazia | Aceita | Aceita | 0 |
-| Divisão seguida por string | Aceita | Aceita | 0 |
-| Barra invertida escapada antes das aspas finais | Aceita | Aceita | 1 |
-| String com acento combinado e caractere de quatro bytes | Aceita | Aceita | 0 |
-| Remove caracteres de dois e três bytes no comentário | Aceita | Aceita | 1 |
-| String aberta | Rejeita | Rejeita | 0 |
-| Escape no fim | Rejeita | Rejeita | 0 |
-| Caractere inválido em escape | Rejeita | Rejeita | 0 |
-| Controle depois de caractere multibyte | Rejeita | Rejeita | 0 |
-| Separador Unicode fora do alfabeto | Rejeita | Rejeita | 0 |
-| Unicode não atribuído | Rejeita | Rejeita | 0 |
-| UTF-8 truncado | Rejeita | Rejeita | 0 |
-| Continuação inválida preserva o próximo passo | Rejeita | Rejeita | 0 |
-| UTF-8 com representação excessivamente longa | Rejeita | Rejeita | 0 |
-| Substituto codificado em UTF-8 | Rejeita | Rejeita | 0 |
-| Valor superior a U+10FFFF | Rejeita | Rejeita | 0 |
+| Grupo | Exemplos de entrada | Esperado | Obtido | Casos |
+|---|---|---|---|---:|
+| Código, barra e divisão | `a/b`, `x/` | Aceita | Aceita | 8 |
+| Comentários de linha e de bloco | `a/***/b`, `/*/*/z` | Aceita | Aceita | 4 |
+| Strings e escapes | `/"//"`, `"a\\"//x` | Aceita | Aceita | 4 |
+| Quebras CRLF | `a\r⏎b`, `a//b\r⏎c` | Aceita | Aceita | 2 |
+| Quebras CR isoladas | `a\rb`, `a\r` | Rejeita | Rejeita | 2 |
+| Blocos abertos | `/*/`, `/**` | Rejeita | Rejeita | 3 |
+| Strings abertas | `"a`, `"\` | Rejeita | Rejeita | 2 |
+| Símbolos fora de Σ (controles, Unicode não atribuído) | `x\ty`, U+0378 | Rejeita | Rejeita | 8 |
+| UTF-8 malformado | `x\xE2\x82`, `\xED\xA0\x80` | Rejeita | Rejeita | 5 |
+| **Total** | | 18 aceitas, 20 rejeitadas | 18 aceitas, 20 rejeitadas | **38** |
 
----
+A lista completa, com entrada, saída e caminho esperados de cada caso, está em `testes/rodar.py`.
 
 ## Limitações e decisões
 
