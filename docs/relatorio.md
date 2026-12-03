@@ -23,9 +23,21 @@ O programa recebe um arquivo `.c`, apresenta o código sem comentários e inform
 | `a/**/b` | `ab` | 1 |
 | `"a//b"` | `"a//b"` | 0 |
 
-## Por que um transdutor
+## O autômato como transdutor
 
-O estado resume o contexto do prefixo lido, como estar dentro de uma string ou de um comentário. A cada símbolo, a tabela determina o estado seguinte e a ação de saída. A contagem é acumulada durante a execução e nunca é consultada para decidir uma transição.
+Um autômato finito determinístico tradicional é um **reconhecedor**. Ao ler uma palavra, ele só responde *sim* ou *não*, conforme termine ou não em um estado final. Formalmente, é a 5-tupla $M = (Q, \Sigma, \delta, q_0, F)$, e sua única "saída" é a decisão de pertinência $w \in L(M)$.
+
+Um **transdutor** acrescenta uma saída ao reconhecedor. Além de decidir se aceita a entrada, ele **transforma** a palavra lida em outra palavra. Na **Máquina de Mealy**, a saída está associada às *transições*. Quando o autômato está no estado $q$ e lê o símbolo $\sigma$, ele vai para $\delta(q, \sigma)$ e emite $\lambda(q, \sigma)$.
+
+No modelo clássico de Mealy, cada transição emite exatamente um símbolo. O removedor de comentários precisa de mais flexibilidade. Ao ler `/`, o autômato ainda não sabe se a barra é divisão ou o início de um comentário. Por isso ele emite a palavra vazia $\varepsilon$ e "guarda" a barra no próprio estado (`BARRA`). Só no símbolo seguinte ele decide: emite `/` junto com o novo símbolo, ou descarta os dois porque um comentário começou. Permitir que cada transição emita uma palavra de $\Gamma^*$, e não apenas um símbolo, e acrescentar uma saída emitida no fim da leitura, dá à máquina o nome de **transdutor sequencial** (ou máquina sequencial generalizada). A ideia continua sendo a de Mealy: a saída é produzida nas transições.
+
+### A entrada inteira é uma única palavra
+
+O contexto do problema atravessa linhas. Um comentário `/* ... */` pode ocupar várias linhas, e o comentário de linha termina justamente na quebra. Por isso o arquivo não é processado linha a linha. Ele é uma única palavra $w \in \Sigma^*$, e a quebra de linha (LF) é um símbolo do alfabeto como qualquer outro. O efeito do LF depende do estado: em `LINHA` ele encerra o comentário e é copiado para a saída, em `BLOCO` é descartado e em `STRING` é copiado.
+
+### Saída e aceitação ao mesmo tempo
+
+A cada símbolo, uma única consulta à tabela devolve o próximo estado e a ação de saída. Ao final da leitura vale o critério clássico do AFD. Se o estado alcançado pertence a $F$, a entrada é **aceita**, a saída final é emitida e o texto acumulado é o código sem comentários. Se a leitura termina fora de $F$, a entrada é **rejeitada** e a saída é descartada, porque a transformação parcial de um programa malformado não tem significado. O contador de comentários é uma variável auxiliar de diagnóstico e nunca é consultado para decidir uma transição. Por isso o modelo continua sendo um autômato finito.
 
 ---
 
@@ -56,7 +68,17 @@ Uma barra em `BLOCO` é descartada como conteúdo. A mesma barra em `ASTERISCO` 
 
 ## Definição formal
 
-O AFD associado ao transdutor é:
+O transdutor é a 8-tupla
+
+$$T = (Q, \Sigma, \Gamma, \delta, \lambda, q_0, F, \rho)$$
+
+em que $(Q, \Sigma, \delta, q_0, F)$ é o AFD subjacente, responsável pela aceitação, e os demais componentes produzem a saída:
+
+- $\Gamma = \Sigma$ é o alfabeto de saída, porque o código limpo é texto do mesmo alfabeto;
+- $\lambda : Q \times \Sigma \to \Gamma^*$ é a função de saída nas transições, dada pelas ações da tabela abaixo: **C** emite $\sigma$, **B** emite $/\sigma$, e **G** e **D** emitem $\varepsilon$;
+- $\rho : F \to \Gamma^*$ é a saída final, emitida quando a leitura termina em um estado de aceitação: $\rho(\text{CODIGO}) = \rho(\text{LINHA}) = \varepsilon$ e $\rho(\text{BARRA}) = /$.
+
+O AFD subjacente é:
 
 $$M = (Q, \Sigma, \delta, q_0, F)$$
 
@@ -85,6 +107,8 @@ Cada célula da tabela indica **destino / ação**. A coluna de erro estende o c
 - **D** descarta.
 - **C+1** copia e conta.
 - **D+1** descarta e conta.
+
+O sufixo **+1** apenas incrementa o contador de comentários e não emite nada. A saída de **C+1** é a de **C**, e a de **D+1** é a de **D**.
 
 ### Aceitação e ações no fim do arquivo
 
