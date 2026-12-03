@@ -196,7 +196,7 @@ A parte final corresponde à aceitação. `ε` termina em `CODIGO`, `r` termina 
 
 ---
 
-## Testes obrigatórios e decisões
+## Testes obrigatórios
 
 O script de testes roda o executável para cada entrada e compara aceitação, texto processado, contagem, caminho e código de saída. Os 43 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
 
@@ -209,12 +209,6 @@ O script de testes roda o executável para cada entrada e compara aceitação, t
 | `s = "aspas \" dentro"; // x` | `s = "aspas \" dentro";·` | 1 |
 
 O ponto médio (`·`) marca um espaço visível na tabela e `⏎` marca a quebra de linha da entrada.
-
-### Fim de arquivo, quebras de linha e escopo
-
-Um comentário de linha pode terminar com LF ou com o fim da entrada. A quebra é preservada quando existe. Um comentário de bloco termina no primeiro `*/` e é descartado por inteiro, inclusive suas quebras. Em `a/**/b`, a saída prevista pelo enunciado é `ab`.
-
-Uma string ou um bloco aberto no fim da entrada causa rejeição. Se um comentário anterior terminou normalmente, ele permanece na contagem de diagnóstico. A remoção de comentários segue o recorte do tema, que considera strings delimitadas por aspas duplas. Literais de caractere e as demais etapas do pré-processador ficam fora do modelo.
 
 **Fonte do enunciado:** Leonardo Angelo, *Autômatos na prática*, trabalho prático de Linguagens Formais e Autômatos, 2026.2, páginas 1, 2 e 17.
 
@@ -264,3 +258,21 @@ As 38 entradas próprias somam 18 aceitações e 20 rejeições. A contagem abai
 | UTF-8 com representação excessivamente longa | Rejeita | Rejeita | 0 |
 | Substituto codificado em UTF-8 | Rejeita | Rejeita | 0 |
 | Valor superior a U+10FFFF | Rejeita | Rejeita | 0 |
+
+---
+
+## Limitações e decisões
+
+### Decisões de modelagem
+
+- **Comentário de linha no fim do arquivo.** Um comentário `//` pode terminar com LF ou com o fim da entrada. Quando existe, a quebra é preservada na saída. Por isso `LINHA` é um estado de aceitação.
+- **Bloco removido por inteiro.** Um comentário de bloco termina no primeiro `*/` e é descartado inteiro, inclusive suas quebras de linha. Não há aninhamento: `/*` dentro de um bloco é apenas conteúdo.
+- **Entradas malformadas são rejeitadas.** Uma string ou um bloco abertos no fim da entrada levam à rejeição, e nenhuma saída é escrita. Se um comentário anterior foi fechado normalmente, ele permanece na contagem de diagnóstico, que nesse caso é parcial.
+- **Quebra de linha dentro de string.** O C não permite uma quebra de linha literal dentro de `"..."`. O autômato a aceita e a copia. A decisão mantém o modelo restrito à tarefa do tema, que é distinguir código, string e comentário, e não validar a sintaxe do C.
+
+### Limitações
+
+- **Tokens colados.** O pré-processador real troca cada comentário por um espaço. Aqui o bloco é removido sem deixar nada, como exige o teste obrigatório `a/**/b → ab`. A consequência é que `int/**/x` vira `intx`.
+- **Continuação de linha.** Em C, uma barra invertida no fim de um comentário `//` faz o comentário continuar na linha seguinte. O autômato encerra o comentário na primeira quebra.
+- **Literais de caractere.** O tema considera apenas strings entre aspas duplas. Por isso `c = '"';` abre uma string que nunca fecha e a entrada é rejeitada. Tratar esse caso exigiria dois estados novos, um para dentro de `'...'` e outro para o escape dentro dele, espelhando `STRING` e `ESCAPE`.
+- **Demais etapas do pré-processador.** Diretivas (`#include`, `#define`), trígrafos e a junção de linhas por `\` ficam fora do modelo.
