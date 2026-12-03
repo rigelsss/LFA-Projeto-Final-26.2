@@ -88,6 +88,8 @@ $$F = \{\text{CODIGO}, \text{BARRA}, \text{LINHA}\}$$
 
 Cada célula da tabela indica **destino / ação**. A coluna de erro estende o comportamento da implementação a símbolos que não pertencem ao domínio `Q × Σ` de `δ`.
 
+**Por que o poço só recebe símbolos fora de Σ.** A função $\delta$ é total sobre $Q \times \Sigma$: para cada estado e cada classe de símbolo do alfabeto existe uma transição definida, e as seis primeiras colunas da tabela não têm células vazias. Isso decorre do próprio problema. Qualquer caractere imprimível pode aparecer em código, em string ou em comentário, então nenhuma combinação de estado e símbolo válido é um erro para o removedor. Os únicos erros detectáveis com símbolos de $\Sigma$ são estruturais, um bloco ou uma string abertos no fim da entrada, e são tratados pelo critério de aceitação: `BLOCO`, `ASTERISCO`, `STRING` e `ESCAPE` não pertencem a $F$. Assim, `POCO` só é alcançável pela coluna *Inválido*, isto é, por símbolos fora de $\Sigma$. Uma vez nele, $\delta(\text{POCO}, \sigma) = \text{POCO}$ para todo $\sigma$, e como `POCO` $\notin F$ a palavra é rejeitada, qualquer que seja o restante da entrada.
+
 | Estado | `/` | `*` | `"` | `\` | LF | Outro | Inválido |
 |---|---|---|---|---|---|---|---|
 | `CODIGO` | `BA/G` | `CO/C` | `ST/C` | `CO/C` | `CO/C` | `CO/C` | `PO/D` |
