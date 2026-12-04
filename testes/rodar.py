@@ -12,6 +12,40 @@ class Caso(NamedTuple):
     caminho: str
     erro: int | str | None = None
     comentarios: int = 0
+    # Comentarios listados no diagnostico, no formato compacto "L2 B3-4":
+    # tipo (L = linha, B = bloco) seguido da linha ou do intervalo de linhas.
+    removidos: str = ""
+
+
+TIPOS_DE_COMENTARIO = {"L": "comentario de linha", "B": "comentario de bloco"}
+
+
+def listar_removidos(removidos):
+    """Gera as linhas que o programa imprime abaixo de "Comentarios removidos"."""
+    linhas = []
+    for item in removidos.split():
+        tipo, intervalo = item[0], item[1:]
+        rotulo = "linhas" if "-" in intervalo else "linha"
+        linhas.append(f"  {rotulo} {intervalo}: {TIPOS_DE_COMENTARIO[tipo]}")
+    return linhas
+
+
+ESTADOS = ("CODIGO", "BARRA", "LINHA", "BLOCO", "ASTERISCO", "STRING", "ESCAPE", "POCO")
+ROTULOS = {estado: f"q{i}({estado})" for i, estado in enumerate(ESTADOS)}
+
+
+def formatar_caminho(caminho):
+    """Converte "CODIGO BARRA" em "q0(CODIGO) -> q1(BARRA)", como o programa imprime."""
+    return " -> ".join(ROTULOS[estado] for estado in caminho.split())
+
+
+def linha_de_contagem(aceita, comentarios):
+    """Na rejeicao, a contagem aparece como parcial: nenhuma saida foi gerada."""
+    if aceita:
+        return f"Comentarios removidos: {comentarios}"
+    if comentarios == 0:
+        return "Comentarios removidos: nenhum (entrada rejeitada)"
+    return f"Comentarios removidos: nenhum (entrada rejeitada; {comentarios} fechado(s) antes do erro)"
 
 
 BLOCO_ABERTO = "Comentario de bloco sem fechamento no fim do arquivo"
@@ -28,7 +62,14 @@ CASOS = (
     Caso("barra antes de quebra", b"/\n", b"/\n", "CODIGO BARRA CODIGO"),
     Caso("normalizacao CRLF", b"a\r\nb", b"a\nb", "CODIGO CODIGO CODIGO CODIGO"),
     Caso("asterisco e barra invertida", b"*\\", b"*\\", "CODIGO CODIGO CODIGO"),
-    Caso("tabulacao e permanencia no poco", b"x\ty", b"", "CODIGO CODIGO POCO POCO", 2),
+    Caso("tabulacao no codigo", b"x\ty", b"x\ty", "CODIGO CODIGO CODIGO CODIGO"),
+    Caso("controle e permanencia no poco", b"x\x01y", b"", "CODIGO CODIGO POCO POCO", 2),
+    Caso(
+        "BOM no inicio e ignorado",
+        b"\xef\xbb\xbfa/**/b", b"ab", "CODIGO CODIGO BARRA BLOCO ASTERISCO CODIGO CODIGO",
+        removidos="B1", comentarios=1,
+    ),
+    Caso("BOM fora do inicio vai ao poco", b"a\xef\xbb\xbf", b"", "CODIGO CODIGO POCO", 2),
     Caso("CR sem LF", b"a\rb", b"", "CODIGO CODIGO POCO POCO", 2),
     Caso("CR no fim", b"a\r", b"", "CODIGO CODIGO POCO", 2),
     Caso("NUL depois da barra", b"/\x00", b"", "CODIGO BARRA POCO", 2),
@@ -37,69 +78,80 @@ CASOS = (
         "obrigatorio: comentario de linha",
         b"int x = 1; // conta", b"int x = 1; ",
         "CODIGO " * 12 + "BARRA " + "LINHA " * 7,
-        comentarios=1,
+        removidos="L1", comentarios=1,
     ),
     Caso(
         "obrigatorio: bloco vazio",
         b"a/**/b", b"ab", "CODIGO CODIGO BARRA BLOCO ASTERISCO CODIGO CODIGO",
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
     Caso(
         "obrigatorio: divisao e bloco com quebra",
         b"y = a / b; /* um\nbloco */ z = 1;", b"y = a / b;  z = 1;",
         "CODIGO " * 7 + "BARRA " + "CODIGO " * 4 + "BARRA " + "BLOCO " * 11
         + "ASTERISCO " + "CODIGO " * 8,
-        comentarios=1,
+        removidos="B1-2", comentarios=1,
     ),
     Caso(
         "preserva CRLF como uma quebra apos comentario de linha",
         b"a//b\r\nc", b"a\nc", "CODIGO CODIGO BARRA LINHA LINHA CODIGO CODIGO",
-        comentarios=1,
+        removidos="L1", comentarios=1,
     ),
     Caso(
         "bloco termina apos varios asteriscos",
         b"a/***/b", b"ab", "CODIGO CODIGO BARRA BLOCO ASTERISCO ASTERISCO CODIGO CODIGO",
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
     Caso(
         "delimitador interno nao cria bloco aninhado",
         b"/*/*/z", b"z", "CODIGO BARRA BLOCO BLOCO ASTERISCO CODIGO CODIGO",
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
     Caso(
         "conta comentarios de bloco e de linha",
         b"a/*x*/b//c\n", b"ab\n", "CODIGO CODIGO BARRA BLOCO BLOCO ASTERISCO CODIGO CODIGO BARRA LINHA LINHA CODIGO",
-        comentarios=2,
+        removidos="B1 L1", comentarios=2,
+    ),
+    Caso(
+        "lista comentarios por linha",
+        b"x\n// a\n/* b\nc */\n/**/\n", b"x\n\n\n\n",
+        "CODIGO CODIGO CODIGO BARRA LINHA LINHA LINHA CODIGO BARRA BLOCO BLOCO BLOCO BLOCO BLOCO BLOCO"
+        " ASTERISCO CODIGO CODIGO BARRA BLOCO ASTERISCO CODIGO CODIGO",
+        removidos="L2 B3-4 B5", comentarios=3,
     ),
     Caso("asterisco de abertura nao fecha bloco", b"/*/", b"", "CODIGO BARRA BLOCO BLOCO", BLOCO_ABERTO),
     Caso("bloco termina sem a barra de fechamento", b"/**", b"", "CODIGO BARRA BLOCO ASTERISCO", BLOCO_ABERTO),
     Caso(
         "bloco aberto nao altera contagem de bloco anterior",
         b"/**//*", b"", "CODIGO BARRA BLOCO ASTERISCO CODIGO BARRA BLOCO", BLOCO_ABERTO,
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
-    Caso("tabulacao dentro de bloco", b"/*\t*/", b"", "CODIGO BARRA BLOCO POCO POCO POCO", 3),
+    Caso(
+        "tabulacao dentro de bloco",
+        b"/*\t*/", b"", "CODIGO BARRA BLOCO BLOCO ASTERISCO CODIGO",
+        removidos="B1", comentarios=1,
+    ),
     Caso(
         "obrigatorio: delimitadores de bloco dentro da string",
         b'a = "/* nao e comentario */"; /* fim */ b = 2;',
         b'a = "/* nao e comentario */";  b = 2;',
         "CODIGO " * 5 + "STRING " * len('"/* nao e comentario */')
         + "CODIGO " * 3 + "BARRA " + "BLOCO " * 6 + "ASTERISCO " + "CODIGO " * 8,
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
     Caso(
         "obrigatorio: aspas escapadas dentro da string",
         br's = "aspas \" dentro"; // x', br's = "aspas \" dentro"; ',
         "CODIGO " * 5 + "STRING " * 7 + "ESCAPE " + "STRING " * 8
         + "CODIGO " * 3 + "BARRA " + "LINHA " * 3,
-        comentarios=1,
+        removidos="L1", comentarios=1,
     ),
     Caso("string vazia", b'""', b'""', "CODIGO STRING CODIGO"),
     Caso("divisao seguida por string", b'/"//"', b'/"//"', "CODIGO BARRA STRING STRING STRING CODIGO"),
     Caso(
         "barra invertida escapada antes das aspas finais",
         br'"a\\"//x', br'"a\\"', "CODIGO STRING STRING ESCAPE STRING CODIGO BARRA LINHA LINHA",
-        comentarios=1,
+        removidos="L1", comentarios=1,
     ),
     Caso(
         "string com acento combinado e caractere de quatro bytes",
@@ -109,12 +161,12 @@ CASOS = (
     Caso(
         "remove caracteres de dois e tres bytes no comentario",
         "/*\u00e9\u6c34*/x".encode(), b"x", "CODIGO BARRA BLOCO BLOCO BLOCO ASTERISCO CODIGO CODIGO",
-        comentarios=1,
+        removidos="B1", comentarios=1,
     ),
     Caso("string aberta", b'"a', b"", "CODIGO STRING STRING", STRING_ABERTA),
     Caso("escape no fim", b'"\\', b"", "CODIGO STRING ESCAPE", STRING_ABERTA),
-    Caso("caractere invalido em escape", b'"\\\t"', b"", "CODIGO STRING ESCAPE POCO POCO", 3),
-    Caso("controle depois de caractere multibyte", "\u00e9\t".encode(), b"", "CODIGO CODIGO POCO", 2),
+    Caso("caractere invalido em escape", b'"\\\x01"', b"", "CODIGO STRING ESCAPE POCO POCO", 3),
+    Caso("controle depois de caractere multibyte", "\u00e9\x01".encode(), b"", "CODIGO CODIGO POCO", 2),
     Caso("separador Unicode fora do alfabeto", "\u00a0".encode(), b"", "CODIGO POCO", 1),
     Caso("Unicode nao atribuido", "\u0378".encode(), b"", "CODIGO POCO", 1),
     Caso("UTF-8 truncado", b"x\xe2\x82", b"", "CODIGO CODIGO POCO", 2),
@@ -136,22 +188,40 @@ def main():
     falhas = 0
     with tempfile.TemporaryDirectory() as diretorio:
         arquivo = Path(diretorio) / "entrada.c"
-        for nome, entrada, saida, caminho, erro, comentarios in CASOS:
+        gravado = Path(diretorio) / "saida.c"
+        for nome, entrada, saida, caminho, erro, comentarios, removidos in CASOS:
+            if len(removidos.split()) != comentarios:
+                raise SystemExit(f"caso mal definido: {nome}: removidos nao bate com comentarios")
             arquivo.write_bytes(entrada)
-            processo = subprocess.run([str(executavel), str(arquivo)], capture_output=True)
+            gravado.unlink(missing_ok=True)
+            processo = subprocess.run(
+                [str(executavel), str(arquivo), "-o", str(gravado)], capture_output=True
+            )
             esperado = [
                 "Aceita" if erro is None else "Rejeita",
-                f"Comentarios removidos: {comentarios}",
-                "Caminho: " + " -> ".join(caminho.split()),
+                linha_de_contagem(erro is None, comentarios),
+                *listar_removidos(removidos),
+                "Caminho: " + formatar_caminho(caminho),
             ]
             if isinstance(erro, int):
                 esperado.append(f"Simbolo fora do alfabeto na posicao {erro}")
             elif erro is not None:
                 esperado.append(erro)
+            if erro is None:
+                esperado.append(f"Codigo limpo gravado em: {gravado}")
+            else:
+                esperado.append("Arquivo de saida nao gerado: entrada rejeitada")
 
             obtido = processo.stderr.decode("ascii", errors="replace").splitlines()
             saida_obtida = processo.stdout.replace(b"\r\n", b"\n")
             retorno = 0 if erro is None else 1
+            # Aceita: o arquivo gravado e igual ao stdout. Rejeita: nada e gravado.
+            arquivo_ok = (
+                gravado.is_file() and gravado.read_bytes() == saida_obtida
+                if erro is None else not gravado.exists()
+            )
+            if not arquivo_ok:
+                obtido.append("(arquivo de saida divergente)")
             bateu = (obtido, saida_obtida, processo.returncode) == (esperado, saida, retorno)
             falhas += not bateu
             status = "OK" if bateu else "FALHA"

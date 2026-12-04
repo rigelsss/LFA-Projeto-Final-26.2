@@ -137,6 +137,9 @@ bool imprimivel(char32_t valor) {
     return intervalo != std::end(IMPRIMIVEIS) && intervalo->inicio <= valor;
 }
 
+// Σ: caracteres imprimíveis do Unicode 15.1, mais LF e TAB. O TAB entra porque
+// indenta quase todo arquivo .c real. Os demais controles (CR isolado, VT, FF,
+// NUL, DEL) e o UTF-8 malformado ficam fora de Σ e levam ao poço.
 Classe classificar(const Simbolo& simbolo) {
     if (!simbolo.utf8_valido) {
         return Classe::INVALIDO;
@@ -147,9 +150,14 @@ Classe classificar(const Simbolo& simbolo) {
         case '"': return Classe::ASPAS;
         case '\\': return Classe::ESCAPE;
         case '\n': return Classe::QUEBRA;
+        case '\t': return Classe::OUTRO;
         default:
             return imprimivel(simbolo.valor) ? Classe::OUTRO : Classe::INVALIDO;
     }
+}
+
+bool conta(Acao acao) {
+    return acao == A::CONTAR || acao == A::COPIAR_E_CONTAR;
 }
 
 void executar(Acao acao, std::string_view simbolo, Resultado& resultado) {
@@ -159,7 +167,7 @@ void executar(Acao acao, std::string_view simbolo, Resultado& resultado) {
     if (acao == A::COPIAR || acao == A::EMITIR_BARRA_E_COPIAR || acao == A::COPIAR_E_CONTAR) {
         resultado.codigo.append(simbolo);
     }
-    if (acao == A::CONTAR || acao == A::COPIAR_E_CONTAR) {
+    if (conta(acao)) {
         ++resultado.comentarios;
     }
 }
@@ -170,6 +178,16 @@ Resultado analisar(std::istream& entrada) {
     Resultado resultado{};
     Estado estado = INICIAL;
     resultado.caminho.push_back(estado);
+
+    // Registros auxiliares de diagnóstico: o número da linha e a linha em que
+    // o comentário atual começou. Eles só são escritos e nunca são consultados
+    // para decidir uma transição; δ depende apenas do estado e da classe.
+    std::size_t linha = 1;
+    std::size_t inicio_comentario = 0;
+    const auto registrar = [&](Estado origem) {
+        const TipoComentario tipo = origem == E::LINHA ? TipoComentario::LINHA : TipoComentario::BLOCO;
+        resultado.removidos.push_back({inicio_comentario, linha, tipo});
+    };
 
     Simbolo simbolo;
     std::size_t posicao = 0;
@@ -183,7 +201,18 @@ Resultado analisar(std::istream& entrada) {
             resultado.erro = Erro::SIMBOLO_INVALIDO;
             resultado.posicao_erro = posicao;
         }
+        if (estado == E::BARRA && (destino == E::LINHA || destino == E::BLOCO)) {
+            inicio_comentario = linha;
+        }
         executar(acao, std::string_view(simbolo.bytes.data(), simbolo.tamanho), resultado);
+        // O LF que fecha um comentário de linha ainda pertence à linha dele,
+        // por isso o registro vem antes de avançar o contador de linha.
+        if (conta(acao)) {
+            registrar(estado);
+        }
+        if (classe == Classe::QUEBRA) {
+            ++linha;
+        }
         estado = destino;
         resultado.caminho.push_back(estado);
     }
@@ -192,6 +221,9 @@ Resultado analisar(std::istream& entrada) {
     resultado.aceita = fim.aceita;
     if (fim.aceita) {
         executar(fim.acao, {}, resultado);
+        if (conta(fim.acao)) {
+            registrar(estado);
+        }
     } else {
         resultado.codigo.clear();
         if (fim.erro != Erro::NENHUM) {
@@ -204,6 +236,10 @@ Resultado analisar(std::istream& entrada) {
 const char* nome(Estado estado) {
     constexpr std::array NOMES = {"CODIGO", "BARRA", "LINHA", "BLOCO", "ASTERISCO", "STRING", "ESCAPE", "POCO"};
     return NOMES[static_cast<std::size_t>(estado)];
+}
+
+std::string rotulo(Estado estado) {
+    return 'q' + std::to_string(static_cast<std::size_t>(estado)) + '(' + nome(estado) + ')';
 }
 
 }  // namespace lfa

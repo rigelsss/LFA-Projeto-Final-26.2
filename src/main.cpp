@@ -6,6 +6,7 @@
 
 #include "automato.hpp"
 
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -21,7 +22,8 @@ constexpr int ERRO_DE_USO = 2;
 void mostrar_ajuda() {
     constexpr const char* programa = "removedor";
     std::cerr << "Uso:\n"
-              << "  " << programa << " <arquivo>              modo arquivo\n"
+              << "  " << programa << " <arquivo> [-o <saida>] modo arquivo; grava o codigo limpo em <saida>\n"
+              << "                                   (padrao: <nome>_sem_comentarios<extensao>)\n"
               << "  " << programa << " --palavra \"<texto>\"    analisa o texto passado, sem interpretar escapes\n"
               << "  " << programa << " --interativo           le palavras do teclado, uma apos a outra\n";
 }
@@ -40,10 +42,28 @@ void relatar(const lfa::Resultado& resultado, bool terminal) {
         }
     }
     std::cerr << (resultado.aceita ? "Aceita" : "Rejeita") << '\n';
-    std::cerr << "Comentarios removidos: " << resultado.comentarios << '\n';
-    std::cerr << "Caminho: " << lfa::nome(resultado.caminho.front());
+    // Na rejeicao nenhuma saida e gerada; a contagem so diz quantos
+    // comentarios ja estavam fechados quando a entrada foi rejeitada.
+    std::cerr << "Comentarios removidos: ";
+    if (resultado.aceita) {
+        std::cerr << resultado.comentarios << '\n';
+    } else if (resultado.comentarios == 0) {
+        std::cerr << "nenhum (entrada rejeitada)\n";
+    } else {
+        std::cerr << "nenhum (entrada rejeitada; " << resultado.comentarios << " fechado(s) antes do erro)\n";
+    }
+    for (const lfa::Comentario& comentario : resultado.removidos) {
+        if (comentario.linha_inicial == comentario.linha_final) {
+            std::cerr << "  linha " << comentario.linha_inicial;
+        } else {
+            std::cerr << "  linhas " << comentario.linha_inicial << '-' << comentario.linha_final;
+        }
+        std::cerr << (comentario.tipo == lfa::TipoComentario::LINHA ? ": comentario de linha\n"
+                                                                   : ": comentario de bloco\n");
+    }
+    std::cerr << "Caminho: " << lfa::rotulo(resultado.caminho.front());
     for (std::size_t i = 1; i < resultado.caminho.size(); ++i) {
-        std::cerr << " -> " << lfa::nome(resultado.caminho[i]);
+        std::cerr << " -> " << lfa::rotulo(resultado.caminho[i]);
     }
     std::cerr << '\n';
 
@@ -79,14 +99,45 @@ bool ler_arquivo(const char* caminho, std::string& conteudo) {
     return true;
 }
 
-int modo_arquivo(const char* caminho) {
+// Sem -o, a saida fica ao lado da entrada: <nome>_sem_comentarios<extensao>.
+std::filesystem::path saida_padrao(const std::filesystem::path& entrada) {
+    const std::filesystem::path nome =
+        entrada.stem().string() + "_sem_comentarios" + entrada.extension().string();
+    return entrada.parent_path() / nome;
+}
+
+// Grava exatamente o texto enviado ao stdout, em modo binario.
+bool gravar_arquivo(const std::filesystem::path& caminho, const std::string& texto) {
+    std::ofstream arquivo(caminho, std::ios::binary);
+    arquivo.write(texto.data(), static_cast<std::streamsize>(texto.size()));
+    arquivo.close();
+    return !arquivo.fail();
+}
+
+int modo_arquivo(const char* caminho, const std::filesystem::path& saida) {
     std::string conteudo;
     if (!ler_arquivo(caminho, conteudo)) {
         return ERRO_DE_USO;
     }
+    // Assim como o CR do CRLF, o BOM UTF-8 no inicio do arquivo e descartado
+    // pelo leitor: nao pertence a Sigma, nao gera transicao e nao conta como
+    // posicao. Em qualquer outro ponto, EF BB BF continua sendo U+FEFF.
+    constexpr std::string_view BOM = "\xEF\xBB\xBF";
+    if (conteudo.compare(0, BOM.size(), BOM) == 0) {
+        conteudo.erase(0, BOM.size());
+    }
     const lfa::Resultado resultado = analisar_texto(conteudo);
     relatar(resultado, false);
-    return resultado.aceita ? ACEITA : REJEITA;
+    if (!resultado.aceita) {
+        std::cerr << "Arquivo de saida nao gerado: entrada rejeitada\n";
+        return REJEITA;
+    }
+    if (!gravar_arquivo(saida, resultado.codigo)) {
+        std::cerr << "Nao foi possivel gravar o arquivo de saida: " << saida.string() << '\n';
+        return ERRO_DE_USO;
+    }
+    std::cerr << "Codigo limpo gravado em: " << saida.string() << '\n';
+    return ACEITA;
 }
 
 int modo_palavra(const std::string& palavra) {
@@ -160,8 +211,12 @@ int main(int argc, char* argv[]) {
     if (argc == 3 && opcao == "--palavra") {
         return modo_palavra(argv[2]);
     }
-    if (argc == 2 && !opcao.empty() && opcao.front() != '-') {
-        return modo_arquivo(argv[1]);
+    const bool eh_arquivo = !opcao.empty() && opcao.front() != '-';
+    if (argc == 2 && eh_arquivo) {
+        return modo_arquivo(argv[1], saida_padrao(argv[1]));
+    }
+    if (argc == 4 && eh_arquivo && std::string_view(argv[2]) == "-o" && argv[3][0] != '\0') {
+        return modo_arquivo(argv[1], argv[3]);
     }
     mostrar_ajuda();
     return ERRO_DE_USO;

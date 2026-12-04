@@ -38,14 +38,22 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic src/automato.cpp src/main.cpp -o removed
 python3 testes/rodar.py ./removedor
 ```
 
-O exemplo preserva a expressão `12 / 3` e informa `Comentarios removidos: 2`. Para testar outro arquivo, passe seu caminho no lugar de `testes/exemplo.c`. Use aspas em caminhos com espaços.
+O exemplo preserva a expressão `12 / 3`, informa `Comentarios removidos: 2` e grava o código limpo em `testes/exemplo_sem_comentarios.c`. Para testar outro arquivo, `.c` ou `.txt`, passe seu caminho no lugar de `testes/exemplo.c`. Use aspas em caminhos com espaços.
+
+No modo arquivo, o código limpo também é gravado em disco, só quando a entrada é aceita e com o mesmo conteúdo enviado à saída padrão. Sem `-o`, o arquivo fica ao lado da entrada, com o nome `<nome>_sem_comentarios<extensao>` (`notas.txt` vira `notas_sem_comentarios.txt`). Com `-o`, o caminho é escolhido por você:
+
+```sh
+./removedor testes/exemplo.c -o limpo.c
+```
+
+Se a entrada for rejeitada, nenhum arquivo é gravado e o diagnóstico informa `Arquivo de saida nao gerado: entrada rejeitada`. Os arquivos `*_sem_comentarios.*` estão no `.gitignore`.
 
 ## Teste ao vivo
 
 Além do modo arquivo, o programa analisa palavras digitadas no terminal. Sem argumentos, ou com argumentos inválidos, ele mostra a ajuda e retorna `2`.
 
 ```
-removedor <arquivo>              modo arquivo
+removedor <arquivo> [-o <saida>] modo arquivo; grava o codigo limpo em <saida>
 removedor --palavra "<texto>"    analisa o texto passado, sem interpretar escapes
 removedor --interativo           le palavras do teclado, uma apos a outra
 ```
@@ -67,8 +75,8 @@ No Windows, o recomendado é o `--interativo`: no Windows PowerShell 5.1, aspas 
 
 ## Entrada, saída e testes
 
-- O programa aceita caracteres imprimíveis em UTF-8 e quebras `LF` ou `CRLF`. Tabulação, `CR` isolado e UTF-8 inválido levam ao poço. Strings e blocos abertos no fim do arquivo são rejeitados.
-- A saída padrão recebe o código limpo quando a entrada é aceita. A saída de diagnóstico apresenta aceitação ou rejeição, contagem e caminho desde `CODIGO`, com uma transição por símbolo após normalizar `CRLF` para `LF`.
+- O programa aceita caracteres imprimíveis em UTF-8, tabulação e quebras `LF` ou `CRLF`. Um BOM UTF-8 no início do arquivo é descartado pelo leitor, como o `CR` do `CRLF`, e não conta como símbolo. Os demais controles, `CR` isolado e UTF-8 inválido levam ao poço. Strings e blocos abertos no fim do arquivo são rejeitados.
+- A saída padrão recebe o código limpo quando a entrada é aceita. A saída de diagnóstico apresenta aceitação ou rejeição, contagem, a lista dos comentários removidos com a linha e o tipo de cada um e o caminho desde `q0(CODIGO)`, com os estados numerados de `q0` a `q7` (por exemplo, `q0(CODIGO) -> q1(BARRA) -> q3(BLOCO)`), com uma transição por símbolo após normalizar `CRLF` para `LF`.
 - O código de retorno é `0` para aceitação, `1` para rejeição e `2` para erro de uso ou leitura.
-- O script roda 43 casos de uma vez. São cinco obrigatórios e 38 próprios, com 18 aceitações e 20 rejeições entre os próprios. Para cada entrada, o script mostra o esperado, o obtido e se os resultados coincidem.
+- O script roda 47 casos de uma vez. São cinco obrigatórios e 42 próprios, com 22 aceitações e 20 rejeições entre os próprios. Cada execução usa `-o` para gravar em uma pasta temporária e confere que o arquivo gravado é igual à saída padrão, ou que nada foi gravado na rejeição. Para cada entrada, o script mostra o esperado, o obtido e se os resultados coincidem.
 

@@ -15,7 +15,7 @@
 
 ## O problema
 
-O programa recebe um arquivo `.c`, apresenta o código sem comentários e informa quantos foram removidos. Uma barra pode ser divisão ou o primeiro símbolo de um delimitador. A decisão depende do próximo símbolo e do estado em que a barra apareceu.
+O programa recebe um arquivo `.c`, apresenta o código sem comentários e informa quantos foram removidos. Quando a entrada é aceita, o código limpo também é gravado em um arquivo de saída, por padrão `<nome>_sem_comentarios<extensao>`, ao lado da entrada. Uma barra pode ser divisão ou o primeiro símbolo de um delimitador. A decisão depende do próximo símbolo e do estado em que a barra apareceu.
 
 | Entrada | Saída | Comentários removidos |
 |---|---|---:|
@@ -37,26 +37,26 @@ O contexto do problema atravessa linhas. Um comentário `/* ... */` pode ocupar 
 
 ### Saída e aceitação ao mesmo tempo
 
-A cada símbolo, uma única consulta à tabela devolve o próximo estado e a ação de saída. Ao final da leitura vale o critério clássico do AFD. Se o estado alcançado pertence a $F$, a entrada é **aceita**, a saída final é emitida e o texto acumulado é o código sem comentários. Se a leitura termina fora de $F$, a entrada é **rejeitada** e a saída é descartada, porque a transformação parcial de um programa malformado não tem significado. O contador de comentários é uma variável auxiliar de diagnóstico e nunca é consultado para decidir uma transição. Por isso o modelo continua sendo um autômato finito.
+A cada símbolo, uma única consulta à tabela devolve o próximo estado e a ação de saída. Ao final da leitura vale o critério clássico do AFD. Se o estado alcançado pertence a $F$, a entrada é **aceita**, a saída final é emitida e o texto acumulado é o código sem comentários. Se a leitura termina fora de $F$, a entrada é **rejeitada** e a saída é descartada, porque a transformação parcial de um programa malformado não tem significado. O contador de comentários é uma variável auxiliar de diagnóstico e nunca é consultado para decidir uma transição. O número da linha e a lista de comentários removidos, com a linha inicial, a linha final e o tipo de cada um, também são registros auxiliares: são apenas escritos durante a leitura e nunca são consultados por $\delta$. Por isso o modelo continua sendo um autômato finito.
 
 ## Alfabeto e estados
 
-O alfabeto `Σ` contém os caracteres imprimíveis do Unicode 15.1, mais LF. Entram letras, marcas, números, pontuação, símbolos e o espaço U+0020. Cada ponto de código válido causa uma transição. O leitor decodifica UTF-8 e normaliza CRLF para LF antes de entregar o símbolo ao autômato.
+O alfabeto `Σ` contém os caracteres imprimíveis do Unicode 15.1, mais LF e TAB. Entram letras, marcas, números, pontuação, símbolos e o espaço U+0020. Cada ponto de código válido causa uma transição. O leitor decodifica UTF-8 e normaliza CRLF para LF antes de entregar o símbolo ao autômato. Ele também descarta um BOM UTF-8 (`EF BB BF`) no início do arquivo, que não pertence a Σ e não gera transição. Em qualquer outro ponto, esses bytes formam U+FEFF, que leva ao poço.
 
-Tabulações, CR isolado, controles, caracteres não atribuídos e sequências UTF-8 malformadas levam ao estado poço, inclusive quando surgem dentro de comentários ou strings.
+CR isolado, demais controles, caracteres não atribuídos e sequências UTF-8 malformadas levam ao estado poço, inclusive quando surgem dentro de comentários ou strings.
 
 ### O que cada estado guarda sobre o prefixo lido
 
-| Sigla | Estado | Significado |
-|---|---|---|
-| CO | `CODIGO` | A leitura está fora de strings e comentários e nenhuma barra aguarda decisão. |
-| BA | `BARRA` | Uma barra fora de string ou comentário foi lida. Ela ainda pode ser divisão ou início de delimitador. |
-| LI | `LINHA` | O delimitador `//` abriu um comentário. A quebra que o encerra ainda não chegou. |
-| BL | `BLOCO` | O delimitador `/*` abriu um comentário. O corpo está vazio ou o último símbolo do corpo não é um asterisco. |
-| AS | `ASTERISCO` | Há um bloco aberto e seu último símbolo é `*`. Uma barra agora fecha o comentário. |
-| ST | `STRING` | Há aspas duplas abertas. A próxima aspa fecha a string se chegar sem escape pendente. |
-| ES | `ESCAPE` | O último símbolo foi uma barra invertida de escape dentro da string. O próximo será copiado antes da volta a `STRING`. |
-| PO | `POCO` | Um símbolo inválido já foi lido. Todo símbolo posterior mantém a rejeição. |
+| $q_i$ | Sigla | Estado | Significado |
+|---|---|---|---|
+| `q0` | CO | `CODIGO` | A leitura está fora de strings e comentários e nenhuma barra aguarda decisão. |
+| `q1` | BA | `BARRA` | Uma barra fora de string ou comentário foi lida. Ela ainda pode ser divisão ou início de delimitador. |
+| `q2` | LI | `LINHA` | O delimitador `//` abriu um comentário. A quebra que o encerra ainda não chegou. |
+| `q3` | BL | `BLOCO` | O delimitador `/*` abriu um comentário. O corpo está vazio ou o último símbolo do corpo não é um asterisco. |
+| `q4` | AS | `ASTERISCO` | Há um bloco aberto e seu último símbolo é `*`. Uma barra agora fecha o comentário. |
+| `q5` | ST | `STRING` | Há aspas duplas abertas. A próxima aspa fecha a string se chegar sem escape pendente. |
+| `q6` | ES | `ESCAPE` | O último símbolo foi uma barra invertida de escape dentro da string. O próximo será copiado antes da volta a `STRING`. |
+| `q7` | PO | `POCO` | Um símbolo inválido já foi lido. Todo símbolo posterior mantém a rejeição. |
 
 ### Como o contexto muda a decisão
 
@@ -78,7 +78,7 @@ O AFD subjacente é:
 
 $$M = (Q, \Sigma, \delta, q_0, F)$$
 
-`Q` contém os oito estados da seção **Alfabeto e estados**. `Σ` é o alfabeto definido na seção **Alfabeto e estados** e `q₀ = CODIGO`. O conjunto de estados finais é:
+$Q = \{q_0, \ldots, q_7\}$ contém os oito estados da seção **Alfabeto e estados**, com $q_0$ = `CODIGO`, $q_1$ = `BARRA`, $q_2$ = `LINHA`, $q_3$ = `BLOCO`, $q_4$ = `ASTERISCO`, $q_5$ = `STRING`, $q_6$ = `ESCAPE` e $q_7$ = `POCO`. `Σ` é o alfabeto definido na seção **Alfabeto e estados** e o estado inicial é $q_0$ = `CODIGO`. O conjunto de estados finais é:
 
 $$F = \{\text{CODIGO}, \text{BARRA}, \text{LINHA}\}$$
 
@@ -140,7 +140,7 @@ a/**/b
 **Percurso:**
 
 ```text
-CODIGO → CODIGO → BARRA → BLOCO → ASTERISCO → CODIGO → CODIGO
+q0(CODIGO) → q0(CODIGO) → q1(BARRA) → q3(BLOCO) → q4(ASTERISCO) → q0(CODIGO) → q0(CODIGO)
 ```
 
 A primeira e a última letras são copiadas. A segunda barra fecha o bloco, o que incrementa a contagem para 1. A saída é `ab`.
@@ -154,7 +154,7 @@ A primeira e a última letras são copiadas. A segunda barra fecha o bloco, o qu
 **Percurso:**
 
 ```text
-CODIGO → STRING → STRING → ESCAPE → STRING → STRING → CODIGO
+q0(CODIGO) → q5(STRING) → q5(STRING) → q6(ESCAPE) → q5(STRING) → q5(STRING) → q0(CODIGO)
 ```
 
 A aspa lida em `ESCAPE` é copiada e mantém a string aberta. A aspa final fecha a string. A saída é igual à entrada e a contagem permanece 0.
@@ -190,7 +190,7 @@ A parte final corresponde à aceitação. `ε` termina em `CODIGO`, `r` termina 
 
 ## Testes obrigatórios
 
-O script de testes roda o executável para cada entrada e compara aceitação, texto processado, contagem, caminho e código de saída. Os 43 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
+O script de testes roda o executável para cada entrada e compara aceitação, texto processado, contagem, lista de comentários por linha, caminho, código de saída e o arquivo gravado, que deve ser igual ao texto processado ou não existir na rejeição. Os 47 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
 
 | Entrada | Saída esperada e obtida | Total |
 |---|---|---:|
@@ -206,20 +206,23 @@ O ponto médio (`·`) marca um espaço visível na tabela e `⏎` marca a quebra
 
 ## Testes próprios
 
-As 38 entradas próprias somam 18 aceitações e 20 rejeições. A tabela agrupa os casos por tipo de entrada. Nos exemplos, `\r`, `\t` e `\xNN` indicam bytes de controle ou bytes UTF-8 isolados.
+As 42 entradas próprias somam 22 aceitações e 20 rejeições. A tabela agrupa os casos por tipo de entrada. Nos exemplos, `\r`, `\t` e `\xNN` indicam bytes de controle ou bytes UTF-8 isolados.
 
 | Grupo | Exemplos de entrada | Esperado | Obtido | Casos |
 |---|---|---|---|---:|
 | Código, barra e divisão | `a/b`, `x/` | Aceita | Aceita | 8 |
-| Comentários de linha e de bloco | `a/***/b`, `/*/*/z` | Aceita | Aceita | 4 |
+| Comentários de linha e de bloco | `a/***/b`, `/*/*/z` | Aceita | Aceita | 5 |
 | Strings e escapes | `/"//"`, `"a\\"//x` | Aceita | Aceita | 4 |
 | Quebras CRLF | `a\r⏎b`, `a//b\r⏎c` | Aceita | Aceita | 2 |
+| Tabulações (TAB) | `x\ty`, `/*\t*/` | Aceita | Aceita | 2 |
+| BOM UTF-8 no início | `\xEF\xBB\xBFa/**/b` | Aceita | Aceita | 1 |
+| BOM UTF-8 fora do início | `a\xEF\xBB\xBF` | Rejeita | Rejeita | 1 |
 | Quebras CR isoladas | `a\rb`, `a\r` | Rejeita | Rejeita | 2 |
 | Blocos abertos | `/*/`, `/**` | Rejeita | Rejeita | 3 |
 | Strings abertas | `"a`, `"\` | Rejeita | Rejeita | 2 |
-| Símbolos fora de Σ (controles, Unicode não atribuído) | `x\ty`, U+0378 | Rejeita | Rejeita | 8 |
+| Símbolos fora de Σ (controles, Unicode não atribuído) | `x\x01y`, U+0378 | Rejeita | Rejeita | 7 |
 | UTF-8 malformado | `x\xE2\x82`, `\xED\xA0\x80` | Rejeita | Rejeita | 5 |
-| **Total** | | 18 aceitas, 20 rejeitadas | 18 aceitas, 20 rejeitadas | **38** |
+| **Total** | | 22 aceitas, 20 rejeitadas | 22 aceitas, 20 rejeitadas | **42** |
 
 A lista completa, com entrada, saída e caminho esperados de cada caso, está em `testes/rodar.py`.
 
@@ -229,7 +232,8 @@ A lista completa, com entrada, saída e caminho esperados de cada caso, está em
 
 - **Comentário de linha no fim do arquivo.** Um comentário `//` pode terminar com LF ou com o fim da entrada. Quando existe, a quebra é preservada na saída. Por isso `LINHA` é um estado de aceitação.
 - **Bloco removido por inteiro.** Um comentário de bloco termina no primeiro `*/` e é descartado inteiro, inclusive suas quebras de linha. Não há aninhamento: `/*` dentro de um bloco é apenas conteúdo.
-- **Entradas malformadas são rejeitadas.** Uma string ou um bloco abertos no fim da entrada levam à rejeição, e nenhuma saída é escrita. Se um comentário anterior foi fechado normalmente, ele permanece na contagem de diagnóstico, que nesse caso é parcial.
+- **Entradas malformadas são rejeitadas.** Uma string ou um bloco abertos no fim da entrada levam à rejeição, e nenhuma saída é escrita. Como nada é removido de fato, o diagnóstico informa `Comentarios removidos: nenhum (entrada rejeitada)`. Se comentários anteriores foram fechados normalmente, a mensagem diz quantos, como `nenhum (entrada rejeitada; 1 fechado(s) antes do erro)`, e a lista por linha mostra esses comentários.
+- **TAB no alfabeto.** O enunciado define Σ como caracteres imprimíveis e quebra de linha. Incluímos o TAB porque ele é usado na indentação de praticamente todo arquivo `.c` real, e rejeitá-lo tornaria o programa inútil para o caso de uso do tema. Os demais caracteres de controle continuam fora de Σ.
 - **Quebra de linha dentro de string.** O C não permite uma quebra de linha literal dentro de `"..."`. O autômato a aceita e a copia. A decisão mantém o modelo restrito à tarefa do tema, que é distinguir código, string e comentário, e não validar a sintaxe do C.
 
 ### Limitações
