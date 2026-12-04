@@ -2,7 +2,9 @@ import argparse
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Optional, Union
+
+# Compativel com Python 3.8 ou posterior: sem "int | str", "list[int]" ou "match".
 
 
 class Caso(NamedTuple):
@@ -10,7 +12,7 @@ class Caso(NamedTuple):
     entrada: bytes
     saida: bytes
     caminho: str
-    erro: int | str | None = None
+    erro: Optional[Union[int, str]] = None
     comentarios: int = 0
     # Comentarios listados no diagnostico, no formato compacto "L2 B3-4":
     # tipo (L = linha, B = bloco) seguido da linha ou do intervalo de linhas.
@@ -208,7 +210,8 @@ def main():
             elif erro is not None:
                 esperado.append(erro)
             if erro is None:
-                esperado.append(f"Codigo limpo gravado em: {gravado}")
+                # O programa mostra o caminho com "/" tambem no Windows.
+                esperado.append(f"Codigo limpo gravado em: {gravado.as_posix()}")
             else:
                 esperado.append("Arquivo de saida nao gerado: entrada rejeitada")
 

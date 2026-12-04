@@ -1,0 +1,5 @@
+Lista de tarefas 
+- estudar autômatos  e gramáticas
+- entregar o trabalho
+
+Fim das notas.
