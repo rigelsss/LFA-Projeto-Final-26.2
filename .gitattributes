@@ -1,0 +1,2 @@
+# Arquivos de teste em LF: o Git nao deve converter as quebras de linha.
+testes/arquivos/** -text

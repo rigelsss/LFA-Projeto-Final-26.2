@@ -23,6 +23,8 @@ O programa recebe um arquivo `.c`, apresenta o código sem comentários e inform
 | `a/**/b` | `ab` | 1 |
 | `"a//b"` | `"a//b"` | 0 |
 
+O executável tem quatro modos. No modo arquivo (`removedor <arquivo> [-o <saida>]`), o código limpo vai para a saída padrão e para o arquivo gravado, e o diagnóstico vai para a saída de erro. Em `--palavra "<texto>"` e `--interativo`, a palavra vem da linha de comando ou do teclado, e o diagnóstico (aceitação, contagem, comentários por linha e caminho de estados) aparece antes do código limpo. Em `--testes`, o próprio executável roda a bateria descrita nas seções de testes.
+
 ## O autômato como transdutor
 
 Um autômato finito determinístico tradicional é um **reconhecedor**. Ao ler uma palavra, ele só responde *sim* ou *não*, conforme termine ou não em um estado final. Formalmente, é a 5-tupla $M = (Q, \Sigma, \delta, q_0, F)$, e sua única "saída" é a decisão de pertinência $w \in L(M)$.
@@ -125,19 +127,11 @@ O fim da entrada não é um símbolo de `Σ`. O programa só escreve o texto acu
 
 Os círculos duplos indicam estados de aceitação. A seta que parte do ponto marca `CODIGO` como estado inicial. A transição para `POCO` com um símbolo inválido vale para todo estado.
 
-![Figura 1 — Estados e transições agrupadas por classe de símbolo. As ações de saída estão na tabela da seção Definição formal.](diagrama.png){width=75%}
-
-O diagrama original agrupa os símbolos nas seguintes classes: `r` = barra `/`; `t` = asterisco `*`; `a` = aspas duplas; `v` = barra invertida; `n` = LF; `o` = demais símbolos de `Σ`. A transição para `POCO` ocorre com símbolo inválido, partindo de qualquer estado.
+![Estados e transições agrupadas por classe de símbolo. As ações de saída estão na tabela da seção Definição formal.](diagrama.png){width=75%}
 
 ### Percursos de exemplo
 
-**Entrada:**
-
-```text
-a/**/b
-```
-
-**Percurso:**
+**Entrada `a/**/b`:**
 
 ```text
 q0(CODIGO) → q0(CODIGO) → q1(BARRA) → q3(BLOCO) → q4(ASTERISCO) → q0(CODIGO) → q0(CODIGO)
@@ -145,13 +139,7 @@ q0(CODIGO) → q0(CODIGO) → q1(BARRA) → q3(BLOCO) → q4(ASTERISCO) → q0(C
 
 A primeira e a última letras são copiadas. A segunda barra fecha o bloco, o que incrementa a contagem para 1. A saída é `ab`.
 
-**Entrada:**
-
-```text
-"a\"b"
-```
-
-**Percurso:**
+**Entrada `"a\"b"`:**
 
 ```text
 q0(CODIGO) → q5(STRING) → q5(STRING) → q6(ESCAPE) → q5(STRING) → q5(STRING) → q0(CODIGO)
@@ -190,7 +178,7 @@ A parte final corresponde à aceitação. `ε` termina em `CODIGO`, `r` termina 
 
 ## Testes obrigatórios
 
-O script de testes roda o executável para cada entrada e compara aceitação, texto processado, contagem, lista de comentários por linha, caminho, código de saída e o arquivo gravado, que deve ser igual ao texto processado ou não existir na rejeição. Os 47 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
+A bateria `removedor --testes`, embutida no executável, roda os 25 casos de uma vez: os 5 obrigatórios e os 20 próprios. Cada caso usa um fluxo de entrada novo e passa quando aceitação, saída, contagem de comentários e estado final batem com o esperado. Para cada um, a bateria mostra o esperado, o obtido e o caminho de estados. Os 25 casos passaram. Nos cinco obrigatórios, as entradas foram aceitas e a contagem foi 1 em cada caso.
 
 | Entrada | Saída esperada e obtida | Total |
 |---|---|---:|
@@ -206,39 +194,46 @@ O ponto médio (`·`) marca um espaço visível na tabela e `⏎` marca a quebra
 
 ## Testes próprios
 
-As 42 entradas próprias somam 22 aceitações e 20 rejeições. A tabela agrupa os casos por tipo de entrada. Nos exemplos, `\r`, `\t` e `\xNN` indicam bytes de controle ou bytes UTF-8 isolados.
+Os 20 casos próprios, 10 aceitos e 10 rejeitados, foram escolhidos para as bordas pedidas no enunciado: a palavra vazia (A1), as menores palavras aceitas (A2 a A4), palavras com um símbolo a menos que uma aceita (R2, `/*/` diante de `/**/`, e R3) e símbolos fora do alfabeto (R9 e R10). Na tabela, `⏎` marca LF, `\t` marca TAB e `\xNN` marca um byte. Nos aceitos, o número após a vírgula é a contagem de comentários; nos rejeitados, entre parênteses está o motivo (em R8, o primeiro bloco conta como fechado antes do erro). Todos passaram.
 
-| Grupo | Exemplos de entrada | Esperado | Obtido | Casos |
-|---|---|---|---|---:|
-| Código, barra e divisão | `a/b`, `x/` | Aceita | Aceita | 8 |
-| Comentários de linha e de bloco | `a/***/b`, `/*/*/z` | Aceita | Aceita | 5 |
-| Strings e escapes | `/"//"`, `"a\\"//x` | Aceita | Aceita | 4 |
-| Quebras CRLF | `a\r⏎b`, `a//b\r⏎c` | Aceita | Aceita | 2 |
-| Tabulações (TAB) | `x\ty`, `/*\t*/` | Aceita | Aceita | 2 |
-| BOM UTF-8 no início | `\xEF\xBB\xBFa/**/b` | Aceita | Aceita | 1 |
-| BOM UTF-8 fora do início | `a\xEF\xBB\xBF` | Rejeita | Rejeita | 1 |
-| Quebras CR isoladas | `a\rb`, `a\r` | Rejeita | Rejeita | 2 |
-| Blocos abertos | `/*/`, `/**` | Rejeita | Rejeita | 3 |
-| Strings abertas | `"a`, `"\` | Rejeita | Rejeita | 2 |
-| Símbolos fora de Σ (controles, Unicode não atribuído) | `x\x01y`, U+0378 | Rejeita | Rejeita | 7 |
-| UTF-8 malformado | `x\xE2\x82`, `\xED\xA0\x80` | Rejeita | Rejeita | 5 |
-| **Total** | | 22 aceitas, 20 rejeitadas | 22 aceitas, 20 rejeitadas | **42** |
+| # | Caso | Entrada | Esperado | Obtido |
+|----|-------------------------------------|------------------|--------------------|--------------------|
+| A1 | palavra vazia | (vazia) | Aceita, 0 | Aceita, 0 |
+| A2 | barra sozinha (divisão) | `/` | Aceita, 0 | Aceita, 0 |
+| A3 | menor comentário de linha | `//` | Aceita, 1 | Aceita, 1 |
+| A4 | menor comentário de bloco | `/**/` | Aceita, 1 | Aceita, 1 |
+| A5 | vários asteriscos antes de fechar | `a/***/b` | Aceita, 1 | Aceita, 1 |
+| A6 | barra invertida escapada na string | `"\\"` | Aceita, 0 | Aceita, 0 |
+| A7 | divisão seguida de string com `/*` | `a/"/*"` | Aceita, 0 | Aceita, 0 |
+| A8 | aspas dentro de bloco | `/* " */x` | Aceita, 1 | Aceita, 1 |
+| A9 | `/*` dentro de comentário de linha | `// /*⏎x` | Aceita, 1 | Aceita, 1 |
+| A10 | tabulação na indentação | `\tint x; // tab` | Aceita, 1 | Aceita, 1 |
+| R1 | bloco sem fechamento | `/*` | Rejeita (bloco) | Rejeita (bloco) |
+| R2 | um símbolo a menos que `/**/` | `/*/` | Rejeita (bloco) | Rejeita (bloco) |
+| R3 | asterisco sem a barra final | `/**` | Rejeita (bloco) | Rejeita (bloco) |
+| R4 | aspas escapadas não fecham | `"texto\"` | Rejeita (string) | Rejeita (string) |
+| R5 | aspas sozinhas | `"` | Rejeita (string) | Rejeita (string) |
+| R6 | escape no fim | `"\` | Rejeita (string) | Rejeita (string) |
+| R7 | `/* */` dentro de string aberta | `"/* */` | Rejeita (string) | Rejeita (string) |
+| R8 | segundo bloco aberto | `/*ok*/ /*` | Rejeita (bloco) | Rejeita (bloco) |
+| R9 | controle fora do alfabeto | `a\x01b` | Rejeita (símbolo) | Rejeita (símbolo) |
+| R10 | UTF-8 inválido | `\xff` | Rejeita (símbolo) | Rejeita (símbolo) |
 
-A lista completa, com entrada, saída e caminho esperados de cada caso, está em `testes/rodar.py`.
+A bateria também processa três arquivos de `testes/arquivos/` com o mesmo leitor do modo arquivo. `programa.c` (5 comentários, com TAB, `#include`, divisão e strings com `/*`, `//` e `\"`) e `notas.txt` (3 comentários) são aceitos e comparados byte a byte com as saídas esperadas. `bloco_aberto.c` é rejeitado e nenhum arquivo é gravado. O script opcional `testes/rodar.py` complementa a bateria com 47 casos de regressão, que cobrem detalhes de UTF-8, BOM e CRLF e conferem o caminho completo de cada caso. Os 47 passaram.
 
 ## Limitações e decisões
 
 ### Decisões de modelagem
 
-- **Comentário de linha no fim do arquivo.** Um comentário `//` pode terminar com LF ou com o fim da entrada. Quando existe, a quebra é preservada na saída. Por isso `LINHA` é um estado de aceitação.
-- **Bloco removido por inteiro.** Um comentário de bloco termina no primeiro `*/` e é descartado inteiro, inclusive suas quebras de linha. Não há aninhamento: `/*` dentro de um bloco é apenas conteúdo.
-- **Entradas malformadas são rejeitadas.** Uma string ou um bloco abertos no fim da entrada levam à rejeição, e nenhuma saída é escrita. Como nada é removido de fato, o diagnóstico informa `Comentarios removidos: nenhum (entrada rejeitada)`. Se comentários anteriores foram fechados normalmente, a mensagem diz quantos, como `nenhum (entrada rejeitada; 1 fechado(s) antes do erro)`, e a lista por linha mostra esses comentários.
-- **TAB no alfabeto.** O enunciado define Σ como caracteres imprimíveis e quebra de linha. Incluímos o TAB porque ele é usado na indentação de praticamente todo arquivo `.c` real, e rejeitá-lo tornaria o programa inútil para o caso de uso do tema. Os demais caracteres de controle continuam fora de Σ.
-- **Quebra de linha dentro de string.** O C não permite uma quebra de linha literal dentro de `"..."`. O autômato a aceita e a copia. A decisão mantém o modelo restrito à tarefa do tema, que é distinguir código, string e comentário, e não validar a sintaxe do C.
+- **Comentário de linha no fim do arquivo.** `//` termina no LF, que é preservado, ou no fim da entrada; por isso `LINHA` é estado de aceitação.
+- **Bloco removido por inteiro.** O bloco termina no primeiro `*/` e sai com suas quebras de linha; não há aninhamento, e `/*` interno é só conteúdo.
+- **Entradas malformadas.** String ou bloco abertos no fim levam à rejeição, sem saída; o diagnóstico informa só os comentários fechados antes do erro.
+- **Quebra de linha dentro de string.** É aceita e copiada, embora o C a proíba, porque o tema é separar código, string e comentário, não validar o C.
+- **TAB no alfabeto.** Entra em Σ porque indenta quase todo arquivo `.c` real; os demais controles continuam fora.
 
 ### Limitações
 
-- **Tokens colados.** O pré-processador real troca cada comentário por um espaço. Aqui o bloco é removido sem deixar nada, como exige o teste obrigatório `a/**/b → ab`. A consequência é que `int/**/x` vira `intx`.
-- **Continuação de linha.** Em C, uma barra invertida no fim de um comentário `//` faz o comentário continuar na linha seguinte. O autômato encerra o comentário na primeira quebra.
-- **Literais de caractere.** O tema considera apenas strings entre aspas duplas. Por isso `c = '"';` abre uma string que nunca fecha e a entrada é rejeitada. Tratar esse caso exigiria dois estados novos, um para dentro de `'...'` e outro para o escape dentro dele, espelhando `STRING` e `ESCAPE`.
+- **Tokens colados.** O bloco some sem deixar espaço, como exige `a/**/b → ab`; o pré-processador real poria um espaço, e `int/**/x` vira `intx`.
+- **Continuação de linha.** Uma `\` no fim de um `//` não estende o comentário, como faria em C: ele termina na primeira quebra.
+- **Literais de caractere.** Só strings com aspas duplas são tratadas, então `c = '"';` abre uma string que não fecha; tratá-los exigiria dois estados novos.
 - **Demais etapas do pré-processador.** Diretivas (`#include`, `#define`), trígrafos e a junção de linhas por `\` ficam fora do modelo.

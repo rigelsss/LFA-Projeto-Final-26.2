@@ -1,0 +1,6 @@
+Lista de tarefas // revisar amanhã
+- estudar autômatos /* AFD e AFN */ e gramáticas
+- entregar o trabalho
+/* Observação:
+   a extensão .txt não muda nada. */
+Fim das notas.
